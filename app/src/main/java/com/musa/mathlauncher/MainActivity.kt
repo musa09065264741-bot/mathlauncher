@@ -56,6 +56,7 @@ class MainActivity : Activity() {
     private lateinit var spotlight: SpotlightPanel
     private lateinit var control: ControlCenter
     private lateinit var drawer: AppDrawer
+    private lateinit var widgets: WidgetController
     private var gestureStartY = -1f
     private var gestureStartX = 0f
     private var lastDownX = 0f
@@ -105,6 +106,12 @@ class MainActivity : Activity() {
 
         pager = HomePager(this)
         pager.onPage = { cur, total -> updateDots(cur, total) }
+
+        // Widgets page to the left of home
+        val widgetsPage = WidgetsPage(this) { widgets.pick() }
+        widgets = WidgetController(this, prefs, widgetsPage)
+        pager.setWidgetsPage(widgetsPage)
+        widgets.refresh()
 
         // Wide search bar above the page dots
         val searchBar = TextView(this).apply {
@@ -238,6 +245,22 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    override fun onStart() {
+        super.onStart()
+        widgets.start()
+    }
+
+    override fun onStop() {
+        widgets.stop()
+        super.onStop()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        widgets.onResult(requestCode, resultCode)
+    }
+
     override fun onResume() {
         super.onResume()
         panel.render()
@@ -283,7 +306,9 @@ class MainActivity : Activity() {
                     gestureFromTop = ev.rawY > topInset && ev.rawY < topInset + dp(56)
                     val loc = IntArray(2)
                     pager.getLocationOnScreen(loc)
-                    gestureInPager = ev.rawY >= loc[1] && ev.rawY <= loc[1] + pager.height
+                    gestureInPager = ev.rawY >= loc[1] &&
+                        ev.rawY <= loc[1] + pager.height &&
+                        !pager.isOnWidgetsPage()
                 }
                 MotionEvent.ACTION_MOVE -> {
                     if (gestureStartY >= 0f) {
@@ -533,7 +558,7 @@ class MainActivity : Activity() {
             Toast.makeText(this, "${a.label} removed from home", Toast.LENGTH_SHORT).show()
         } else {
             list.add(a.pkg)
-               Toast.makeText(this, "${a.label} added to home", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "${a.label} added to home", Toast.LENGTH_SHORT).show()
         }
         prefs.edit().putString("home", list.joinToString(",")).apply()
         refreshHome()

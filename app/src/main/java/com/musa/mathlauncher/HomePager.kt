@@ -8,7 +8,7 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 
-/** Home screen pages: swipe left and right between pages of apps */
+/** Home screen pages: swipe left and right between the widgets page and pages of apps */
 class HomePager(context: Context) : HorizontalScrollView(context) {
 
     private val strip = LinearLayout(context)
@@ -20,6 +20,10 @@ class HomePager(context: Context) : HorizontalScrollView(context) {
     private var lastPage = -1
     private var startPage = 0
     private var startScroll = 0
+    private var extraPage: View? = null
+    private var homeIndex = 0
+    private var pendingScroll = false
+    private var positioned = false
 
     var onPage: (Int, Int) -> Unit = { _, _ -> }
 
@@ -42,8 +46,17 @@ class HomePager(context: Context) : HorizontalScrollView(context) {
         rebuild()
     }
 
+    /** The page placed to the left of home */
+    fun setWidgetsPage(v: View) {
+        extraPage = v
+        homeIndex = 1
+        rebuild()
+    }
+
+    fun isOnWidgetsPage(): Boolean = extraPage != null && currentPage() == 0
+
     fun goToFirstPage() {
-        scrollTo(0, 0)
+        if (width > 0) smoothScrollTo(homeIndex * width, 0)
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -51,13 +64,28 @@ class HomePager(context: Context) : HorizontalScrollView(context) {
         rebuild()
     }
 
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        if (pendingScroll && width > 0 && strip.width >= width * pages) {
+            pendingScroll = false
+            scrollTo(homeIndex * width, 0)
+        }
+    }
+
     private fun rebuild() {
         if (width <= 0 || height <= 0 || rowHeight <= 0) return
         val rows = ((height - px(8)) / rowHeight).coerceAtLeast(1)
         val perPage = rows * columns
-        pages = ((items.size + perPage - 1) / perPage).coerceAtLeast(1)
+        val extra = extraPage
+        val appPages = ((items.size + perPage - 1) / perPage).coerceAtLeast(1)
+        pages = appPages + (if (extra != null) 1 else 0)
         strip.removeAllViews()
-        for (p in 0 until pages) {
+        if (extra != null) {
+            strip.addView(extra, LinearLayout.LayoutParams(
+                width, ViewGroup.LayoutParams.MATCH_PARENT
+            ))
+        }
+        for (p in 0 until appPages) {
             val page = LinearLayout(context)
             page.orientation = LinearLayout.VERTICAL
             page.setPadding(px(12), px(8), px(12), 0)
@@ -79,7 +107,12 @@ class HomePager(context: Context) : HorizontalScrollView(context) {
                 width, ViewGroup.LayoutParams.MATCH_PARENT
             ))
         }
-        if (scrollX > (pages - 1) * width) scrollTo((pages - 1) * width, 0)
+        if (!positioned) {
+            positioned = true
+            pendingScroll = true
+        } else if (scrollX > (pages - 1) * width) {
+            scrollTo((pages - 1) * width, 0)
+        }
         post { notifyPage(true) }
     }
 
