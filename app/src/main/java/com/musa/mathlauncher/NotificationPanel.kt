@@ -28,7 +28,6 @@ private const val NP_WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 
 class NotificationPanel(context: Context) : FrameLayout(context) {
 
-    private val accent = 0xFFFF9F0A.toInt()
     private val column = LinearLayout(context)
     private val clearBtn = TextView(context)
     private val accessBtn = TextView(context)
@@ -41,7 +40,7 @@ class NotificationPanel(context: Context) : FrameLayout(context) {
     init {
         visibility = View.GONE
         isClickable = true
-        background = GradientDrawable().apply { setColor(0xF2080818.toInt()) }
+        setBackgroundColor(Ink.SHEET)
 
         column.orientation = LinearLayout.VERTICAL
 
@@ -49,36 +48,30 @@ class NotificationPanel(context: Context) : FrameLayout(context) {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val title = TextView(context).apply {
+        val title = TextView(context).ink(24f, Ink.TEXT, Fonts.medium, -0.01f).apply {
             text = "Notification Centre"
-            textSize = 28f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            setPadding(px(4), 0, 0, 0)
         }
         header.addView(title, LinearLayout.LayoutParams(0, NP_WRAP, 1f))
 
         clearBtn.apply {
+            ink(15f, Ink.ACCENT, Fonts.medium)
             text = "Clear"
-            textSize = 15f
-            setTextColor(accent)
+            contentDescription = "Clear all notifications"
             setPadding(px(12), px(8), px(4), px(8))
             setOnClickListener { NotificationStore.service?.cancelAllNotifications() }
         }
         header.addView(clearBtn, LinearLayout.LayoutParams(NP_WRAP, NP_WRAP))
         column.addView(header, LinearLayout.LayoutParams(NP_MATCH, NP_WRAP).apply {
-            bottomMargin = px(12)
+            bottomMargin = px(18)
         })
 
         accessBtn.apply {
+            ink(15f, Ink.ACCENT_ON, Fonts.medium)
             text = "Tap to allow notification access"
-            textSize = 15f
-            setTextColor(Color.BLACK)
             gravity = Gravity.CENTER
-            setPadding(px(16), px(14), px(16), px(14))
-            background = GradientDrawable().apply {
-                cornerRadius = px(22).toFloat()
-                setColor(accent)
-            }
+            setPadding(px(16), px(16), px(16), px(16))
+            background = surface(context, Ink.R_M, Ink.ACCENT)
             setOnClickListener {
                 val i = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -94,11 +87,14 @@ class NotificationPanel(context: Context) : FrameLayout(context) {
         })
 
         emptyView.apply {
+            ink(16f, Ink.TEXT_3)
             text = "No notifications"
-            textSize = 16f
-            setTextColor(0x99FFFFFF.toInt())
             gravity = Gravity.CENTER
-            setPadding(0, px(60), 0, 0)
+            setPadding(0, px(72), 0, 0)
+            compoundDrawablePadding = px(14)
+            setCompoundDrawables(
+                null, glyphDrawable(context, GlyphKind.BELL_OFF, Ink.TEXT_3, 40), null, null
+            )
         }
         column.addView(emptyView, LinearLayout.LayoutParams(NP_MATCH, NP_WRAP))
 
@@ -112,12 +108,9 @@ class NotificationPanel(context: Context) : FrameLayout(context) {
 
         val handle = FrameLayout(context)
         val pill = View(context).apply {
-            background = GradientDrawable().apply {
-                cornerRadius = px(3).toFloat()
-                setColor(0x66FFFFFF)
-            }
+            background = surface(context, Ink.PILL, Ink.FILL_2)
         }
-        handle.addView(pill, FrameLayout.LayoutParams(px(44), px(5), Gravity.CENTER))
+        handle.addView(pill, FrameLayout.LayoutParams(px(40), px(4), Gravity.CENTER))
         handle.setOnTouchListener { _, e ->
             if (e.actionMasked == MotionEvent.ACTION_UP) hide()
             true
@@ -143,14 +136,16 @@ class NotificationPanel(context: Context) : FrameLayout(context) {
         animate().cancel()
         visibility = View.VISIBLE
         translationY = -slideDistance()
-        animate().translationY(0f).setDuration(250).start()
+        animate().translationY(0f).setDuration(280)
+            .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
     }
 
     fun hide() {
         animate().cancel()
-        animate().translationY(-slideDistance()).setDuration(220).withEndAction {
-            visibility = View.GONE
-        }.start()
+        animate().translationY(-slideDistance()).setDuration(220)
+            .setInterpolator(android.view.animation.AccelerateInterpolator()).withEndAction {
+                visibility = View.GONE
+            }.start()
     }
 
     fun render() {
@@ -173,11 +168,8 @@ class NotificationPanel(context: Context) : FrameLayout(context) {
     private fun row(n: NoteItem): View {
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(px(14), px(12), px(10), px(12))
-            background = GradientDrawable().apply {
-                cornerRadius = px(22).toFloat()
-                setColor(0x26FFFFFF)
-            }
+            setPadding(px(14), px(14), px(8), px(14))
+            background = surface(context, Ink.R_M, Ink.FILL, Ink.HAIR)
         }
 
         val icon = ImageView(context).apply {
@@ -193,21 +185,17 @@ class NotificationPanel(context: Context) : FrameLayout(context) {
 
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 
-        val top = TextView(context).apply {
+        val top = TextView(context).ink(11f, Ink.TEXT_3, Fonts.medium, 0.06f).apply {
             text = n.appName.uppercase() + "  ·  " + timeFmt.format(Date(n.time))
-            textSize = 11f
-            setTextColor(0x99FFFFFF.toInt())
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         }
         col.addView(top)
 
         if (n.title.isNotEmpty()) {
-            val t = TextView(context).apply {
+            val t = TextView(context).ink(15f, Ink.TEXT, Fonts.medium).apply {
                 text = n.title
-                textSize = 15f
-                setTextColor(Color.WHITE)
-                typeface = Typeface.DEFAULT_BOLD
+                setPadding(0, px(3), 0, 0)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             }
@@ -215,10 +203,9 @@ class NotificationPanel(context: Context) : FrameLayout(context) {
         }
 
         if (n.text.isNotEmpty()) {
-            val b = TextView(context).apply {
+            val b = TextView(context).ink(14f, Ink.TEXT_2).apply {
                 text = n.text
-                textSize = 14f
-                setTextColor(0xCCFFFFFF.toInt())
+                setPadding(0, px(2), 0, 0)
                 maxLines = 3
                 ellipsize = TextUtils.TruncateAt.END
             }
@@ -229,14 +216,15 @@ class NotificationPanel(context: Context) : FrameLayout(context) {
             leftMargin = px(12)
         })
 
-        val x = TextView(context).apply {
-            text = "✕"
-            textSize = 16f
-            setTextColor(0x99FFFFFF.toInt())
-            setPadding(px(12), px(4), px(8), px(4))
+        val x = FrameLayout(context).apply {
+            contentDescription = "Dismiss notification"
+            addView(
+                GlyphView(context, GlyphKind.CLOSE, Ink.TEXT_3),
+                FrameLayout.LayoutParams(px(14), px(14), Gravity.CENTER)
+            )
             setOnClickListener { NotificationStore.service?.cancelNotification(n.key) }
         }
-        card.addView(x, LinearLayout.LayoutParams(NP_WRAP, NP_WRAP))
+        card.addView(x, LinearLayout.LayoutParams(px(36), px(36)))
 
         card.setOnClickListener {
             try {
