@@ -55,21 +55,15 @@ class WidgetsPage(
         header.gravity = Gravity.CENTER_VERTICAL
         header.addView(TextView(context).apply {
             text = "Widgets"
-            textSize = 22f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.DEFAULT_BOLD
+            ink(24f, Look.text, Fonts.medium, -0.01f)
         }, LinearLayout.LayoutParams(0, WG_WRAP, 1f))
         header.addView(TextView(context).apply {
             text = "+ Add widget"
-            textSize = 14f
-            setTextColor(Color.BLACK)
-            typeface = Typeface.DEFAULT_BOLD
+            ink(14f, Ink.ACCENT_ON, Fonts.medium, 0.01f)
             gravity = Gravity.CENTER
-            setPadding(px(14), px(8), px(14), px(8))
-            background = GradientDrawable().apply {
-                cornerRadius = px(18).toFloat()
-                setColor(0xFFA78BFA.toInt())
-            }
+            setPadding(px(16), px(9), px(16), px(9))
+            background = surface(context, 20, Ink.ACCENT)
+            pressable(0.96f)
             setOnClickListener { onAdd() }
         })
         column.addView(header, LinearLayout.LayoutParams(WG_MATCH, WG_WRAP))
@@ -77,8 +71,7 @@ class WidgetsPage(
         if (items.isEmpty()) {
             column.addView(TextView(context).apply {
                 text = "No widgets yet. Tap \"+ Add widget\" to put one here."
-                textSize = 14f
-                setTextColor(0xAAFFFFFF.toInt())
+                ink(14f, Look.text2, Fonts.regular, 0.01f)
                 setPadding(px(4), px(24), px(4), 0)
             })
             return

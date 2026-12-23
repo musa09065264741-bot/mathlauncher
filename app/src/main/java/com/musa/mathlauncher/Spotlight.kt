@@ -87,7 +87,7 @@ class SpotlightPanel(
         val cancel = TextView(context).apply {
             text = "Cancel"
             textSize = 16f
-            setTextColor(0xFFFF9F0A.toInt())
+            setTextColor(Ink.ACCENT)
             setPadding(px(14), px(10), 0, px(10))
             setOnClickListener { hide() }
         }

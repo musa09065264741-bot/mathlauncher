@@ -88,6 +88,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Look.init(this)
 
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -101,7 +102,7 @@ class MainActivity : Activity() {
         root = FrameLayout(this)
         root.background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(0xFF1B1B45.toInt(), 0xFF0A0A16.toInt())
+            intArrayOf(Look.wallTop, Look.wallBottom)
         )
 
         pager = HomePager(this)
@@ -116,21 +117,15 @@ class MainActivity : Activity() {
         // Wide search bar above the page dots
         val searchBar = TextView(this).apply {
             text = "Search"
-            textSize = 15f
-            setTextColor(0xCCFFFFFF.toInt())
+            ink(15f, Look.text2, Fonts.regular, 0.01f)
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(18), 0, dp(18), 0)
             compoundDrawablePadding = dp(10)
-            val mag = context.getDrawable(android.R.drawable.ic_menu_search)?.mutate()
-            if (mag != null) {
-                mag.setTint(0xCCFFFFFF.toInt())
-                mag.setBounds(0, 0, dp(18), dp(18))
-                setCompoundDrawables(mag, null, null, null)
-            }
-            background = GradientDrawable().apply {
-                cornerRadius = dp(24).toFloat()
-                setColor(0x33FFFFFF)
-            }
+            val mag = SearchGlyph(Look.text2)
+            mag.setBounds(0, 0, dp(18), dp(18))
+            setCompoundDrawables(mag, null, null, null)
+            background = surface(context, 23, Look.glass, Look.glassEdge)
+            pressable(0.98f)
             setOnClickListener { spotlight.show() }
         }
 
@@ -142,22 +137,19 @@ class MainActivity : Activity() {
         dock = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(10), dp(8), dp(10))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(30).toFloat()
-                setColor(0x33FFFFFF)
-            }
+            setPadding(dp(8), dp(11), dp(8), dp(11))
+            background = surface(context, 32, Look.glass, Look.glassEdge)
         }
 
         home = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(pager, LinearLayout.LayoutParams(MATCH, 0, 1f))
             addView(searchBar, LinearLayout.LayoutParams(MATCH, dp(46)).apply {
-                setMargins(dp(16), dp(6), dp(16), dp(8))
+                setMargins(dp(20), dp(6), dp(20), dp(10))
             })
             addView(dots, LinearLayout.LayoutParams(MATCH, dp(14)))
             addView(dock, LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                setMargins(dp(12), dp(6), dp(12), dp(12))
+                setMargins(dp(16), dp(6), dp(16), dp(14))
             })
         }
         root.addView(home, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -171,7 +163,7 @@ class MainActivity : Activity() {
         drawer = AppDrawer(
             this,
             { apps.filter { it.pkg != SETTINGS_PKG } },
-            { a -> appCell(a) },
+            { a -> appCell(a, true) },
             { a ->
                 drawer.hide()
                 launch(a)
@@ -201,7 +193,7 @@ class MainActivity : Activity() {
         statusBar = StatusBarView(this) { onStatusPull() }
         root.addView(statusBar, FrameLayout.LayoutParams(MATCH, WRAP))
 
-        settingsPanel = SettingsPanel(this, settings) { applySettings() }
+        settingsPanel = SettingsPanel(this, settings, { themeChanged() }) { applySettings() }
         root.addView(settingsPanel, FrameLayout.LayoutParams(MATCH, MATCH))
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
@@ -221,6 +213,11 @@ class MainActivity : Activity() {
 
         setContentView(root)
         loadApps()
+        root.viewTreeObserver.addOnGlobalLayoutListener { syncChrome() }
+        if (prefs.getBoolean("reopenSettings", false)) {
+            prefs.edit().putBoolean("reopenSettings", false).apply()
+            root.post { settingsPanel.show() }
+        }
 
         ContextCompat.registerReceiver(
             this, screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF),
@@ -365,19 +362,38 @@ class MainActivity : Activity() {
         refreshDock()
     }
 
+    /** Appearance or accent changed: rebuild the screen, then bring the settings sheet back */
+    private fun themeChanged() {
+        prefs.edit().putBoolean("reopenSettings", true).apply()
+        recreate()
+    }
+
+    private var chromeOnLight = false
+
+    /**
+     * In the light appearance the clock, battery and gesture bar turn dark while the
+     * bright home screen is showing, and go back to white when a dark overlay opens.
+     */
+    private fun syncChrome() {
+        val overlay = lock.visibility == View.VISIBLE ||
+            panel.visibility == View.VISIBLE ||
+            drawer.visibility == View.VISIBLE ||
+            spotlight.visibility == View.VISIBLE ||
+            control.visibility == View.VISIBLE ||
+            settingsPanel.visibility == View.VISIBLE
+        val onLight = Look.light && !overlay
+        if (onLight != chromeOnLight) {
+            chromeOnLight = onLight
+            statusBar.setOnLight(onLight)
+            WindowCompat.getInsetsController(window, window.decorView)
+                .isAppearanceLightNavigationBars = onLight
+        }
+    }
+
     /* ---------------- apps ---------------- */
 
     private fun settingsEntry(): AppEntry {
-        val bg = GradientDrawable().apply { setColor(0xFF3A3A4C.toInt()) }
-        val gear = ContextCompat.getDrawable(this, android.R.drawable.ic_menu_preferences)
-        val icon: Drawable = if (gear != null) {
-            LayerDrawable(arrayOf(bg, gear)).apply {
-                setLayerInset(1, dp(14), dp(14), dp(14), dp(14))
-            }
-        } else {
-            bg
-        }
-        return AppEntry("Launcher", SETTINGS_PKG, "", icon)
+        return AppEntry("Launcher", SETTINGS_PKG, "", LogoMark())
     }
 
     private fun loadApps() {
@@ -485,8 +501,8 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Icon with its name underneath */
-    private fun appCell(a: AppEntry): LinearLayout {
+    /** Icon with its name underneath. onDark = shown on a dark overlay such as the app drawer. */
+    private fun appCell(a: AppEntry, onDark: Boolean = false): LinearLayout {
         val cell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -494,14 +510,17 @@ class MainActivity : Activity() {
         cell.addView(iconView(a), LinearLayout.LayoutParams(iconPx(), iconPx()))
         val label = TextView(this).apply {
             text = a.label
-            textSize = 11f
-            setTextColor(Color.WHITE)
+            ink(11.5f, if (onDark) Ink.TEXT else Look.text, Fonts.medium, 0.01f)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             gravity = Gravity.CENTER
-            setShadowLayer(3f, 0f, 1f, 0x99000000.toInt())
+            if (onDark) {
+                setShadowLayer(3f, 0f, 1f, 0x99000000.toInt())
+            } else if (Look.labelShadow != 0) {
+                setShadowLayer(3f, 0f, 1f, Look.labelShadow)
+            }
         }
-        cell.addView(label, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(6) })
+        cell.addView(label, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(7) })
         return cell
     }
 
@@ -569,12 +588,10 @@ class MainActivity : Activity() {
         if (total <= 1) return
         for (i in 0 until total) {
             val d = View(this)
-            d.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(if (i == cur) Color.WHITE else 0x66FFFFFF)
-            }
-            dots.addView(d, LinearLayout.LayoutParams(dp(6), dp(6)).apply {
-                setMargins(dp(4), 0, dp(4), 0)
+            val on = i == cur
+            d.background = surface(this, 3, if (on) Ink.ACCENT else Look.dotOff)
+            dots.addView(d, LinearLayout.LayoutParams(if (on) dp(16) else dp(6), dp(6)).apply {
+                setMargins(dp(3), 0, dp(3), 0)
             })
         }
     }

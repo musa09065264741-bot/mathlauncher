@@ -135,7 +135,7 @@ class AppDrawer(
         header.addView(TextView(context).apply {
             text = "Manage"
             textSize = 14f
-            setTextColor(0xFFA78BFA.toInt())
+            setTextColor(Ink.ACCENT)
             setPadding(px(10), px(6), px(4), px(6))
             setOnClickListener { onManage() }
         })

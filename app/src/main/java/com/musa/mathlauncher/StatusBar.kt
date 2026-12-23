@@ -37,6 +37,15 @@ private class BatteryIconView(context: Context) : View(context) {
     }
     private var level = 100
     private var charging = false
+    private var onLight = false
+
+    fun setOnLight(l: Boolean) {
+        onLight = l
+        val c = if (l) 0xAA14151F.toInt() else 0xAAFFFFFF.toInt()
+        outline.color = c
+        nub.color = c
+        invalidate()
+    }
 
     fun set(l: Int, c: Boolean) {
         level = l
@@ -56,7 +65,7 @@ private class BatteryIconView(context: Context) : View(context) {
         fill.color = when {
             charging -> 0xFF30D158.toInt()
             level <= 20 -> 0xFFFF453A.toInt()
-            else -> Color.WHITE
+            else -> if (onLight) 0xFF14151F.toInt() else Color.WHITE
         }
         val frac = level.coerceIn(0, 100) / 100f
         val right = 2.4f * d + (bodyW - 4.8f * d) * frac
@@ -107,7 +116,7 @@ class StatusBarView(context: Context, private val onPullDown: () -> Unit) : Line
         addView(timeView, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
         countView.textSize = 12f
-        countView.setTextColor(0xFFFF9F0A.toInt())
+        countView.setTextColor(Ink.ACCENT)
         countView.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
         addView(countView, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
@@ -130,6 +139,15 @@ class StatusBarView(context: Context, private val onPullDown: () -> Unit) : Line
         ))
 
         update()
+    }
+
+    /** Dark text for the light appearance while the bright home screen is showing */
+    fun setOnLight(onLight: Boolean) {
+        val c = if (onLight) 0xFF14151F.toInt() else Color.WHITE
+        timeView.setTextColor(c)
+        netView.setTextColor(c)
+        batteryText.setTextColor(c)
+        batteryIcon.setOnLight(onLight)
     }
 
     fun setBarHeight(h: Int) {

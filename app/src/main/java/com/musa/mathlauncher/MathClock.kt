@@ -36,7 +36,7 @@ class MathClockView(context: Context) : View(context) {
         "14÷2", "2³", "3²", "5×2", "22÷2", "4×3"
     )
 
-    private val accent = 0xFFFF9F0A.toInt()
+    private val accent = Ink.ACCENT
 
     private val facePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0x14FFFFFF
