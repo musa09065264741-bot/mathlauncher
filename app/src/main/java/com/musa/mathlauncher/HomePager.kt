@@ -8,7 +8,7 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 
-/** Home screen pages: swipe left and right between the widgets page and pages of apps */
+/** Home screen pages: swipe left and right between pages of apps */
 class HomePager(context: Context) : HorizontalScrollView(context) {
 
     private val strip = LinearLayout(context)
@@ -20,8 +20,7 @@ class HomePager(context: Context) : HorizontalScrollView(context) {
     private var lastPage = -1
     private var startPage = 0
     private var startScroll = 0
-    private var extraPage: View? = null
-    private var homeIndex = 0
+    private val homeIndex = 0
     private var pendingScroll = false
     private var positioned = false
 
@@ -46,15 +45,6 @@ class HomePager(context: Context) : HorizontalScrollView(context) {
         rebuild()
     }
 
-    /** The page placed to the left of home */
-    fun setWidgetsPage(v: View) {
-        extraPage = v
-        homeIndex = 1
-        rebuild()
-    }
-
-    fun isOnWidgetsPage(): Boolean = extraPage != null && currentPage() == 0
-
     fun goToFirstPage() {
         if (width > 0) smoothScrollTo(homeIndex * width, 0)
     }
@@ -76,15 +66,9 @@ class HomePager(context: Context) : HorizontalScrollView(context) {
         if (width <= 0 || height <= 0 || rowHeight <= 0) return
         val rows = ((height - px(8)) / rowHeight).coerceAtLeast(1)
         val perPage = rows * columns
-        val extra = extraPage
         val appPages = ((items.size + perPage - 1) / perPage).coerceAtLeast(1)
-        pages = appPages + (if (extra != null) 1 else 0)
+        pages = appPages
         strip.removeAllViews()
-        if (extra != null) {
-            strip.addView(extra, LinearLayout.LayoutParams(
-                width, ViewGroup.LayoutParams.MATCH_PARENT
-            ))
-        }
         for (p in 0 until appPages) {
             val page = LinearLayout(context)
             page.orientation = LinearLayout.VERTICAL

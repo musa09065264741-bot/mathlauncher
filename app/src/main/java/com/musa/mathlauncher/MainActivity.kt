@@ -49,14 +49,12 @@ class MainActivity : Activity() {
     private lateinit var pager: HomePager
     private lateinit var dots: LinearLayout
     private lateinit var dock: LinearLayout
-    private lateinit var lock: LockLayer
     private lateinit var panel: NotificationPanel
     private lateinit var statusBar: StatusBarView
     private lateinit var settingsPanel: SettingsPanel
     private lateinit var spotlight: SpotlightPanel
     private lateinit var control: ControlCenter
     private lateinit var drawer: AppDrawer
-    private lateinit var widgets: WidgetController
     private var gestureStartY = -1f
     private var gestureStartX = 0f
     private var lastDownX = 0f
@@ -74,7 +72,6 @@ class MainActivity : Activity() {
             spotlight.hide()
             control.hide()
             drawer.hide()
-            lock.show(false)
         }
     }
 
@@ -108,11 +105,8 @@ class MainActivity : Activity() {
         pager = HomePager(this)
         pager.onPage = { cur, total -> updateDots(cur, total) }
 
-        // Widgets page to the left of home
-        val widgetsPage = WidgetsPage(this) { widgets.pick() }
-        widgets = WidgetController(this, prefs, widgetsPage)
-        pager.setWidgetsPage(widgetsPage)
-        widgets.refresh()
+        // The Math Clock is the top of the home screen
+        val homeClock = HomeClock(this)
 
         // Wide search bar above the page dots
         val searchBar = TextView(this).apply {
@@ -143,6 +137,9 @@ class MainActivity : Activity() {
 
         home = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            addView(homeClock, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                setMargins(dp(20), dp(4), dp(20), dp(4))
+            })
             addView(pager, LinearLayout.LayoutParams(MATCH, 0, 1f))
             addView(searchBar, LinearLayout.LayoutParams(MATCH, dp(46)).apply {
                 setMargins(dp(20), dp(6), dp(20), dp(10))
@@ -153,9 +150,6 @@ class MainActivity : Activity() {
             })
         }
         root.addView(home, FrameLayout.LayoutParams(MATCH, MATCH))
-
-        lock = LockLayer(this) { lock.hide() }
-        root.addView(lock, FrameLayout.LayoutParams(MATCH, MATCH))
 
         panel = NotificationPanel(this)
         root.addView(panel, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -201,7 +195,6 @@ class MainActivity : Activity() {
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             val bottomKeys = maxOf(b.bottom, ime.bottom)
             home.setPadding(0, b.top + dp(12), 0, b.bottom)
-            lock.setInsets(b.top, b.bottom)
             panel.setInsets(b.top, b.bottom)
             drawer.setInsets(b.top, bottomKeys)
             spotlight.setInsets(b.top, bottomKeys)
@@ -242,22 +235,6 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    override fun onStart() {
-        super.onStart()
-        widgets.start()
-    }
-
-    override fun onStop() {
-        widgets.stop()
-        super.onStop()
-    }
-
-    @Suppress("DEPRECATION")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        widgets.onResult(requestCode, resultCode)
-    }
-
     override fun onResume() {
         super.onResume()
         panel.render()
@@ -289,8 +266,7 @@ class MainActivity : Activity() {
     // On the apps: swipe down = Search, swipe up = App drawer.
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) lastDownX = ev.rawX
-        val free = lock.visibility != View.VISIBLE &&
-            panel.visibility != View.VISIBLE &&
+        val free = panel.visibility != View.VISIBLE &&
             settingsPanel.visibility != View.VISIBLE &&
             spotlight.visibility != View.VISIBLE &&
             control.visibility != View.VISIBLE &&
@@ -304,8 +280,7 @@ class MainActivity : Activity() {
                     val loc = IntArray(2)
                     pager.getLocationOnScreen(loc)
                     gestureInPager = ev.rawY >= loc[1] &&
-                        ev.rawY <= loc[1] + pager.height &&
-                        !pager.isOnWidgetsPage()
+                        ev.rawY <= loc[1] + pager.height
                 }
                 MotionEvent.ACTION_MOVE -> {
                     if (gestureStartY >= 0f) {
@@ -337,7 +312,7 @@ class MainActivity : Activity() {
         return super.dispatchTouchEvent(ev)
     }
 
-    // Back closes whatever is open, or brings the lock-style screen back
+    // Back closes whatever is open, or returns to the first home page
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override fun onBackPressed() {
         if (settingsPanel.visibility == View.VISIBLE) {
@@ -350,8 +325,6 @@ class MainActivity : Activity() {
             spotlight.hide()
         } else if (panel.visibility == View.VISIBLE) {
             panel.hide()
-        } else if (lock.visibility != View.VISIBLE) {
-            lock.show(true)
         } else {
             pager.goToFirstPage()
         }
@@ -375,8 +348,7 @@ class MainActivity : Activity() {
      * bright home screen is showing, and go back to white when a dark overlay opens.
      */
     private fun syncChrome() {
-        val overlay = lock.visibility == View.VISIBLE ||
-            panel.visibility == View.VISIBLE ||
+        val overlay = panel.visibility == View.VISIBLE ||
             drawer.visibility == View.VISIBLE ||
             spotlight.visibility == View.VISIBLE ||
             control.visibility == View.VISIBLE ||

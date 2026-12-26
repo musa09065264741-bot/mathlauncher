@@ -135,20 +135,16 @@ class MathClockView(context: Context) : View(context) {
     }
 }
 
-class LockLayer(context: Context, private val onUnlock: () -> Unit) : FrameLayout(context) {
+/**
+ * The Maths Launcher home screen's clock: the Math Clock face with the date and time,
+ * shown at the top of home above the apps.
+ */
+class HomeClock(context: Context) : LinearLayout(context) {
 
     private val d = context.resources.displayMetrics.density
-    private val column = LinearLayout(context)
     private val dateView = TextView(context)
     private val timeView = TextView(context)
-    private val hintView = TextView(context)
     private val clock = MathClockView(context)
-
-    private var downY = 0f
-    private var lastY = 0f
-    private var lastT = 0L
-    private var vy = 0f
-    private var hintAnim: ObjectAnimator? = null
 
     private val tick = object : Runnable {
         override fun run() {
@@ -158,47 +154,33 @@ class LockLayer(context: Context, private val onUnlock: () -> Unit) : FrameLayou
     }
 
     init {
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding((14 * d).toInt(), (12 * d).toInt(), (18 * d).toInt(), (12 * d).toInt())
         background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(0xFF0E0E2C.toInt(), 0xFF000000.toInt())
-        )
+            intArrayOf(0xFF0E0E2C.toInt(), 0xFF05050F.toInt())
+        ).apply { cornerRadius = 26 * d }
 
-        column.orientation = LinearLayout.VERTICAL
-        column.gravity = Gravity.CENTER_HORIZONTAL
-
-        dateView.textSize = 18f
+        dateView.textSize = 15f
         dateView.setTextColor(0xCCFFFFFF.toInt())
         dateView.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
 
-        timeView.textSize = 54f
+        timeView.textSize = 44f
         timeView.setTextColor(Color.WHITE)
         timeView.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
 
-        hintView.textSize = 14f
-        hintView.setTextColor(0x99FFFFFF.toInt())
-        hintView.text = "↑  Swipe up to open"
+        val size = (140 * d).toInt()
+        addView(clock, LayoutParams(size, size))
 
-        val size = (context.resources.displayMetrics.widthPixels * 0.84f).toInt()
+        val texts = LinearLayout(context)
+        texts.orientation = VERTICAL
+        texts.gravity = Gravity.CENTER_VERTICAL
+        texts.addView(timeView, LayoutParams(WRAP, WRAP))
+        texts.addView(dateView, LayoutParams(WRAP, WRAP))
+        addView(texts, LayoutParams(0, WRAP, 1f).apply { leftMargin = (16 * d).toInt() })
 
-        column.addView(dateView, LinearLayout.LayoutParams(WRAP, WRAP).apply {
-            topMargin = (40 * d).toInt()
-        })
-        column.addView(View(context), LinearLayout.LayoutParams(1, 0, 1f))
-        column.addView(clock, LinearLayout.LayoutParams(size, size))
-        column.addView(timeView, LinearLayout.LayoutParams(WRAP, WRAP).apply {
-            topMargin = (16 * d).toInt()
-        })
-        column.addView(View(context), LinearLayout.LayoutParams(1, 0, 1f))
-        column.addView(hintView, LinearLayout.LayoutParams(WRAP, WRAP).apply {
-            bottomMargin = (24 * d).toInt()
-        })
-
-        addView(column, FrameLayout.LayoutParams(MATCH, MATCH))
         updateTexts()
-    }
-
-    fun setInsets(top: Int, bottom: Int) {
-        column.setPadding(0, top, 0, bottom)
     }
 
     private fun updateTexts() {
@@ -211,72 +193,11 @@ class LockLayer(context: Context, private val onUnlock: () -> Unit) : FrameLayou
     override fun onVisibilityAggregated(isVisible: Boolean) {
         super.onVisibilityAggregated(isVisible)
         removeCallbacks(tick)
-        if (isVisible) {
-            post(tick)
-            if (hintAnim == null) {
-                hintAnim = ObjectAnimator.ofFloat(hintView, View.TRANSLATION_Y, 0f, -8f * d).apply {
-                    duration = 900
-                    repeatCount = ValueAnimator.INFINITE
-                    repeatMode = ValueAnimator.REVERSE
-                }
-            }
-            hintAnim?.start()
-        } else {
-            hintAnim?.cancel()
-            hintView.translationY = 0f
-        }
+        if (isVisible) post(tick)
     }
 
     override fun onDetachedFromWindow() {
         removeCallbacks(tick)
-        hintAnim?.cancel()
         super.onDetachedFromWindow()
-    }
-
-    fun hide() {
-        animate().translationY(-height.toFloat()).setDuration(220).withEndAction {
-            visibility = View.GONE
-        }.start()
-    }
-
-    fun show(animated: Boolean) {
-        animate().cancel()
-        visibility = View.VISIBLE
-        if (animated && height > 0) {
-            translationY = -height.toFloat()
-            animate().translationY(0f).setDuration(250).start()
-        } else {
-            translationY = 0f
-        }
-    }
-
-    override fun onTouchEvent(e: MotionEvent): Boolean {
-        when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                animate().cancel()
-                downY = e.rawY
-                lastY = e.rawY
-                lastT = e.eventTime
-                vy = 0f
-            }
-            MotionEvent.ACTION_MOVE -> {
-                val dt = e.eventTime - lastT
-                if (dt > 0) {
-                    vy = 0.6f * vy + 0.4f * ((e.rawY - lastY) / dt * 1000f)
-                }
-                lastY = e.rawY
-                lastT = e.eventTime
-                translationY = min(0f, e.rawY - downY)
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                val dy = e.rawY - downY
-                if (e.actionMasked == MotionEvent.ACTION_UP && (dy < -height * 0.2f || vy < -1200f)) {
-                    onUnlock()
-                } else {
-                    animate().translationY(0f).setDuration(200).start()
-                }
-            }
-        }
-        return true
     }
 }
